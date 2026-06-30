@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transporte - Painel Administrativo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { brand: { 50: '#f0fdf4', 100: '#dcfce7', 500: '#22c55e', 600: '#16a34a', 900: '#14532d' } } } }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 flex h-screen overflow-hidden text-gray-800 font-sans">
+
+    <aside class="w-64 bg-white shadow-md hidden md:flex flex-col z-10">
+        <div class="h-16 flex items-center px-6 bg-brand-900 text-white">
+            <i class="fa-solid fa-van-shuttle text-brand-500 text-2xl mr-3"></i>
+            <h1 class="text-xl font-bold">Transporte <span class="text-xs bg-brand-500 px-2 py-0.5 rounded text-white ml-1">ADMIN</span></h1>
+        </div>
+        <nav class="p-4 space-y-1">
+            <button onclick="navigate('inicio')" class="w-full flex items-center px-4 py-3 bg-brand-50 text-brand-600 rounded-lg"><i class="fa-solid fa-house w-5 mr-3"></i> Dashboard</button>
+            <button onclick="navigate('rotas')" class="w-full flex items-center px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-lg"><i class="fa-solid fa-map-location-dot w-5 mr-3"></i> Gestão de Rotas</button>
+            <button onclick="navigate('alunos')" class="w-full flex items-center px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-lg"><i class="fa-solid fa-user-graduate w-5 mr-3"></i> Gestão de Alunos</button>
+            <button onclick="navigate('pagamentos')" class="w-full flex items-center px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-lg"><i class="fa-solid fa-file-invoice-dollar w-5 mr-3"></i> Financeiro</button>
+        </nav>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-y-auto">
+        <header class="h-16 bg-white shadow-sm flex items-center justify-between px-8">
+            <h2 class="text-xl font-bold" id="page-title">Dashboard</h2>
+        </header>
+
+        <div class="p-8">
+            <div id="tela-inicio" class="grid grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow border-l-4 border-brand-500">
+                    <p class="text-gray-500">Total de Alunos</p>
+                    <p class="text-4xl font-bold" id="metric-alunos">0</p>
+                </div>
+            </div>
+
+            <div id="tela-container" class="hidden">
+                <div class="flex justify-between mb-6">
+                    <h3 id="table-title" class="text-xl font-bold">Listagem</h3>
+                    <button id="btn-add" class="bg-brand-600 text-white px-6 py-2 rounded-lg">Adicionar Novo</button>
+                </div>
+                <div class="bg-white rounded-xl shadow overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 border-b"><tr id="thead-tr"></tr></thead>
+                        <tbody id="tbody-geral"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center">
+        <div class="bg-white p-8 rounded-xl w-96">
+            <h3 id="modal-title" class="font-bold text-lg mb-4">Registro</h3>
+            <form id="form-registro" class="space-y-4">
+                <input type="hidden" id="in-id">
+                <div id="form-fields"></div>
+                <button type="submit" class="w-full bg-brand-600 text-white py-2 rounded">Salvar</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let currentTela = 'inicio';
+        const get = (k) => JSON.parse(localStorage.getItem('transporte_'+k) || '[]');
+        const save = (k, v) => localStorage.setItem('transporte_'+k, JSON.stringify(v));
+        
+        function navigate(t) {
+            currentTela = t;
+            document.getElementById('tela-inicio').classList.toggle('hidden', t !== 'inicio');
+            document.getElementById('tela-container').classList.toggle('hidden', t === 'inicio');
+            if(t !== 'inicio') render();
+        }
+
+        function render() {
+            const data = get(currentTela);
+            const tbody = document.getElementById('tbody-geral');
+            const thead = document.getElementById('thead-tr');
+            document.getElementById('table-title').innerText = currentTela.toUpperCase();
+
+            if(currentTela === 'alunos') {
+                thead.innerHTML = '<th class="p-4">Nome</th><th class="p-4">Rota</th><th class="p-4">Ações</th>';
+                tbody.innerHTML = data.map(i => `<tr><td class="p-4">${i.nome}</td><td class="p-4">${i.rota}</td><td class="p-4"><button onclick="editItem('${i.id}')" class="text-blue-500 mr-2">Editar</button><button onclick="del('${i.id}')" class="text-red-500">Excluir</button></td></tr>`).join('');
+                document.getElementById('btn-add').onclick = () => openModal('alunos');
+            } else if(currentTela === 'rotas') {
+                thead.innerHTML = '<th class="p-4">Nome</th><th class="p-4">Valor</th><th class="p-4">Ações</th>';
+                tbody.innerHTML = data.map(i => `<tr><td class="p-4">${i.nome}</td><td class="p-4">R$ ${i.valor}</td><td class="p-4"><button onclick="editItem('${i.id}')" class="text-blue-500 mr-2">Editar</button><button onclick="del('${i.id}')" class="text-red-500">Excluir</button></td></tr>`).join('');
+                document.getElementById('btn-add').onclick = () => openModal('rotas');
+            } else if(currentTela === 'pagamentos') {
+                thead.innerHTML = '<th class="p-4">Aluno</th><th class="p-4">Mês/Ref</th><th class="p-4">Valor</th><th class="p-4">Status</th><th class="p-4">Ações</th>';
+                const cores = { 'Pago': 'bg-green-100 text-green-700', 'Pendente': 'bg-yellow-100 text-yellow-700', 'Atrasado': 'bg-red-100 text-red-700' };
+                tbody.innerHTML = data.map(i => `
+                    <tr class="hover:bg-gray-50 border-b border-gray-50">
+                        <td class="p-4 font-medium">${i.aluno}</td>
+                        <td class="p-4">${i.referencia}</td>
+                        <td class="p-4">R$ ${i.valor}</td>
+                        <td class="p-4"><span class="px-2 py-1 rounded text-xs font-bold ${cores[i.status] || 'bg-gray-100'}">${i.status}</span></td>
+                        <td class="p-4">
+                            <button onclick="editItem('${i.id}')" class="text-blue-500 mr-2">Editar</button>
+                            <button onclick="del('${i.id}')" class="text-red-500">Excluir</button>
+                        </td>
+                    </tr>
+                `).join('');
+                document.getElementById('btn-add').onclick = () => openModal('pagamentos');
+            }
+            document.getElementById('metric-alunos').innerText = get('alunos').length;
+        }
+
+        function openModal(t, item = null) {
+            const modal = document.getElementById('modal');
+            const form = document.getElementById('form-registro');
+            const fields = document.getElementById('form-fields');
+            document.getElementById('modal-title').innerText = item ? 'Editar ' + t : 'Adicionar ' + t;
+            document.getElementById('in-id').value = item ? item.id : '';
+            
+            if(t === 'alunos') {
+                const rotas = get('rotas').map(r => `<option ${item?.rota === r.nome ? 'selected' : ''}>${r.nome}</option>`).join('');
+                fields.innerHTML = `<input type="text" id="in-nome" value="${item?.nome || ''}" class="w-full border p-2" placeholder="Nome" required><select id="in-rota" class="w-full border p-2">${rotas}</select>`;
+            } else if(t === 'rotas') {
+                fields.innerHTML = `<input type="text" id="in-nome" value="${item?.nome || ''}" class="w-full border p-2" placeholder="Nome Rota" required><input type="number" id="in-valor" value="${item?.valor || ''}" class="w-full border p-2" placeholder="Valor" required>`;
+            } else if(t === 'pagamentos') {
+                const alunosOpt = get('alunos').map(a => `<option value="${a.nome}" ${item?.aluno === a.nome ? 'selected' : ''}>${a.nome}</option>`).join('');
+                const statusOpt = ['Pendente', 'Pago', 'Atrasado'].map(s => `<option value="${s}" ${item?.status === s ? 'selected' : ''}>${s}</option>`).join('');
+                fields.innerHTML = `
+                    <select id="in-aluno" class="w-full border p-2 rounded" required>
+                        <option value="" disabled ${!item ? 'selected' : ''}>Selecione um Aluno</option>
+                        ${alunosOpt}
+                    </select>
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="month" id="in-referencia" value="${item?.referencia || ''}" class="w-full border p-2 rounded" required>
+                        <input type="number" id="in-valor" value="${item?.valor || ''}" class="w-full border p-2 rounded" placeholder="Valor (R$)" required>
+                    </div>
+                    <select id="in-status" class="w-full border p-2 rounded" required>
+                        ${statusOpt}
+                    </select>
+                `;
+            }
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                let d = get(t);
+                const id = document.getElementById('in-id').value;
+                const obj = { id: id || Date.now().toString() };
+                form.querySelectorAll('input, select').forEach(el => { if(el.id !== 'in-id') obj[el.id.split('-')[1]] = el.value; });
+                
+                if(id) d = d.map(i => i.id === id ? obj : i);
+                else d.push(obj);
+                
+                save(t, d);
+                modal.classList.add('hidden');
+                render();
+            };
+        }
+
+        function editItem(id) { const item = get(currentTela).find(i => i.id === id); openModal(currentTela, item); }
+        function del(id) { save(currentTela, get(currentTela).filter(i => i.id !== id)); render(); }
+        window.onload = () => navigate('inicio');
+    </script>
+</body>
+</html>
